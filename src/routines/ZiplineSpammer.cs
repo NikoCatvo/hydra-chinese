@@ -1,18 +1,18 @@
-﻿using HydraMenu.modules;
+﻿using HydraMenu.features;
 using HydraMenu.network;
 using System.Collections.Generic;
 using UnityEngine;
 
 namespace HydraMenu.routines
 {
-	internal class ZiplineSpammer : Routine
+	internal class ZiplineSpammer : Routine, IMultiPlayerSpecificToggle, IGlobalPlayerToggle
 	{
 		public ZiplineSpammer() : base("ZiplineSpammer") { }
 
-		public readonly HashSet<int> targets = new HashSet<int>();
+		private readonly HashSet<int> targets = new HashSet<int>();
 
 		private readonly System.Random rnd = new System.Random();
-		public readonly float ZIPLINE_DELAY = 5.0f;
+		private readonly float ZIPLINE_DELAY = 5.0f;
 		private float timeElapsed = 0.0f;
 		private FungleShipStatus shipStatus = null;
 
@@ -32,7 +32,7 @@ namespace HydraMenu.routines
 
 			foreach(PlayerControl player in PlayerControl.AllPlayerControls)
 			{
-				if(!IsGlobal && !targets.Contains(player.GetHashCode())) continue;
+				if(!IsGlobal() && !targets.Contains(player.GetHashCode())) continue;
 
 				if(batch.msgCount >= packingLimit)
 				{
@@ -47,15 +47,40 @@ namespace HydraMenu.routines
 			batch.FinishBatch();
 		}
 
-		private bool IsGlobal
+		public bool IsGlobal()
 		{
-			get { return targets.Count == 1 && targets.Contains(int.MaxValue); }
+			return targets.Count == 1 && targets.Contains(int.MaxValue);
 		}
 
-		private void OnDisconnect()
+		public bool IsTarget(PlayerControl player)
 		{
-			Hydra.notifications.Send("滑索刷屏", "滑索刷屏已关闭，因为你已离开游戏。", 10);
-			Enabled = false;
+			return targets.Contains(player.GetHashCode());
+		}
+
+		public void AddTarget(PlayerControl target)
+		{
+			targets.Add(target.GetHashCode());
+			Enabled = targets.Count != 0;
+		}
+
+		public void RemoveTarget(PlayerControl target)
+		{
+			targets.Remove(target.GetHashCode());
+			Enabled = targets.Count != 0;
+		}
+
+		public void SetGlobal(bool global)
+		{
+			if(global)
+			{
+				targets.Add(int.MaxValue);
+			}
+			else
+			{
+				targets.Remove(int.MaxValue);
+			}
+
+			Enabled = targets.Count != 0;
 		}
 
 		protected override void OnEnable()
@@ -75,15 +100,11 @@ namespace HydraMenu.routines
 			}
 
 			shipStatus = ShipStatus.Instance.Cast<FungleShipStatus>();
-
-			EventCoordinator.OnDisconnect += OnDisconnect;
 		}
 
 		protected override void OnDisable()
 		{
 			targets.Clear();
-
-			EventCoordinator.OnDisconnect -= OnDisconnect;
 		}
 	}
 }

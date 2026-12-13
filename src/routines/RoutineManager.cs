@@ -1,4 +1,5 @@
-﻿using System;
+﻿using HydraMenu.modules;
+using System;
 using System.Collections.Generic;
 using System.Text.Json;
 using UnityEngine;
@@ -11,6 +12,7 @@ namespace HydraMenu.routines
 		public readonly DiscoHostRoutine discoHost = new DiscoHostRoutine();
 		public readonly DoorTrollerRoutine doorTroller = new DoorTrollerRoutine();
 		public readonly GlitterBomb glitterBomb = new GlitterBomb();
+		public readonly InfiniteRoleCooldown infiniteRoleCooldown = new InfiniteRoleCooldown();
 		public readonly JailPlayerRoutine jailPlayer = new JailPlayerRoutine();
 		public readonly PetPlayerRoutine petPlayer = new PetPlayerRoutine();
 		public readonly PlayerFollowerRoutine playerFollower = new PlayerFollowerRoutine();
@@ -20,11 +22,14 @@ namespace HydraMenu.routines
 		public readonly VoteSpammer voteSpammer = new VoteSpammer();
 		public readonly ZiplineSpammer ziplineSpammer = new ZiplineSpammer();
 
-		public readonly Routine[] routineList;
+		private readonly Routine[] routineList;
 
 		public RoutineManager()
 		{
-			routineList = [ autoTriggerSpores, discoHost, doorTroller, glitterBomb, jailPlayer, petPlayer, playerFollower, reportBodySpam, spamInfluencerCues, teleportSpammer, voteSpammer, ziplineSpammer ];
+			routineList = [ autoTriggerSpores, discoHost, doorTroller, glitterBomb, infiniteRoleCooldown, jailPlayer, petPlayer, playerFollower, reportBodySpam, spamInfluencerCues, teleportSpammer, voteSpammer, ziplineSpammer ];
+
+			EventCoordinator.OnDisconnect += OnDisconnect;
+			EventCoordinator.OnGameEnd += OnGameEnd;
 		}
 
 		public void Update()
@@ -34,6 +39,39 @@ namespace HydraMenu.routines
 				if(!routine.Enabled) continue;
 
 				routine.Run();
+			}
+		}
+
+		private void OnDisconnect()
+		{
+			foreach(Routine routine in routineList)
+			{
+				if(!routine.Enabled) continue;
+
+				Hydra.notifications.Send(routine.name, $"你已离开游戏，{routine.name} 已关闭。", 10);
+				routine.Enabled = false;
+			}
+		}
+
+		private void OnGameEnd(EndGameResult result)
+		{
+			foreach(Routine routine in routineList)
+			{
+				if(!routine.Enabled) continue;
+
+				Hydra.notifications.Send(routine.name, $"游戏已结束，{routine.name} 已关闭。", 10);
+				routine.Enabled = false;
+			}
+		}
+
+		public void OnDestroy()
+		{
+			EventCoordinator.OnDisconnect -= OnDisconnect;
+			EventCoordinator.OnGameEnd -= OnGameEnd;
+
+			foreach(Routine routine in routineList)
+			{
+				routine.Enabled = false;
 			}
 		}
 

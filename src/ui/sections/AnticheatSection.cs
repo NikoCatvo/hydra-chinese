@@ -17,7 +17,7 @@ namespace HydraMenu.ui.sections
 			GUILayout.Label("需要反作弊检查的 RPC：");
 			foreach((RpcCalls rpcCall, RpcCheck handler) in Anticheat.RpcHandlers)
 			{
-				handler.Enabled = GUILayout.Toggle(handler.Enabled, $"{Lang.Tr(rpcCall)}");
+				Controls.FeatureToggle(handler, $"{Lang.Tr(rpcCall)}");
 			}
 
 			GUILayout.Space(5);

@@ -24,13 +24,15 @@ namespace HydraMenu.modules
 		public static DisableSporeTriggers disableSporeTriggers = new DisableSporeTriggers();
 		public static DisableVentClean disableVentClean = new DisableVentClean();
 		public static DisableZipline disableZipline = new DisableZipline();
-		public static FakeShapeshiftBubble fakeShapeshiftBubble = new FakeShapeshiftBubble();
+		public static ExtendLobbyTimer extendLobbyTimer = new ExtendLobbyTimer();
 		public static FlipSkeld flipSkeld = new FlipSkeld();
 		public static TempBanAll tempBanAll = new TempBanAll();
 		public static VoteImmune voteImmune = new VoteImmune();
 
 		// Misc
+		public static AutoRejoinGame autoRejoinGame = new AutoRejoinGame();
 		public static ChatLogger chatLogger = new ChatLogger();
+		public static NPIShim npiShim = new NPIShim();
 		public static Whisper whisper = new Whisper();
 
 		// Protections
@@ -44,6 +46,7 @@ namespace HydraMenu.modules
 		public static ForceDTLS forceDtls = new ForceDTLS();
 
 		// Roles
+		public static FakeShapeshiftBubble fakeShapeshiftBubble = new FakeShapeshiftBubble();
 		public static MoveInVents moveInVents = new MoveInVents();
 		public static NoKillChecks noKillChecks = new NoKillChecks();
 		public static NoPhantomAnimation noPhantomAnimation = new NoPhantomAnimation();
@@ -102,11 +105,14 @@ namespace HydraMenu.modules
 				disableSporeTriggers,
 				disableVentClean,
 				disableZipline,
+				extendLobbyTimer,
 				flipSkeld,
 				tempBanAll,
 				voteImmune,
 
+				autoRejoinGame,
 				chatLogger,
+				// npiShim,
 				whisper,
 
 				antiCrash,
@@ -199,6 +205,14 @@ namespace HydraMenu.modules
 
 			if(unlockSabotageButton.SabotageAsCrewmate) HudManager.Instance.SabotageButton.gameObject.SetActive(true);
 			if(ventAsCrewmate.Enabled) HudManager.Instance.ImpostorVentButton.gameObject.SetActive(true);
+		}
+
+		public void OnDestroy()
+		{
+			foreach(Module module in moduleList)
+			{
+				module.Enabled = false;
+			}
 		}
 	}
 }

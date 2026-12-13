@@ -12,20 +12,20 @@ namespace HydraMenu.ui.sections
 
 		public override void Render()
 		{
-			ModuleManager.ventAsCrewmate.Enabled = GUILayout.Toggle(ModuleManager.ventAsCrewmate.Enabled, "船员身份钻管道");
-			ModuleManager.moveInVents.Enabled = GUILayout.Toggle(ModuleManager.moveInVents.Enabled, "在管道中移动");
+			Controls.FeatureToggle(ModuleManager.ventAsCrewmate, "船员身份钻管道");
+			Controls.FeatureToggle(ModuleManager.moveInVents, "在管道中移动");
 
 			ModuleManager.unlockSabotageButton.SabotageAsCrewmate = GUILayout.Toggle(ModuleManager.unlockSabotageButton.SabotageAsCrewmate, "船员身份破坏");
 			ModuleManager.unlockSabotageButton.SabotageInVents = GUILayout.Toggle(ModuleManager.unlockSabotageButton.SabotageInVents, "允许内鬼在管道中破坏");
-			ModuleManager.noSabotageCooldown.Enabled = GUILayout.Toggle(ModuleManager.noSabotageCooldown.Enabled, "无破坏冷却");
+			Controls.FeatureToggle(ModuleManager.noSabotageCooldown, "无破坏冷却");
 
-			ModuleManager.noPhantomAnimation.Enabled = GUILayout.Toggle(ModuleManager.noPhantomAnimation.Enabled, "禁用幻影动画");
-			ModuleManager.noShapeshiftAnimation.Enabled = GUILayout.Toggle(ModuleManager.noShapeshiftAnimation.Enabled, "禁用变形动画");
-			ModuleManager.fakeShapeshiftBubble.Enabled = GUILayout.Toggle(ModuleManager.fakeShapeshiftBubble.Enabled, "伪造变形气泡");
+			Controls.FeatureToggle(ModuleManager.noPhantomAnimation, "禁用幻影动画");
+			Controls.FeatureToggle(ModuleManager.noShapeshiftAnimation, "禁用变形动画");
+			Controls.FeatureToggle(ModuleManager.fakeShapeshiftBubble, "伪造变形气泡");
 
 			GUILayout.Space(5);
 			GUILayout.Label($"击杀检查绕过：");
-			ModuleManager.noKillChecks.Enabled = GUILayout.Toggle(ModuleManager.noKillChecks.Enabled, "启用");
+			Controls.FeatureToggle(ModuleManager.noKillChecks, "启用");
 			ModuleManager.noKillChecks.KillOtherImpostors = GUILayout.Toggle(ModuleManager.noKillChecks.KillOtherImpostors, "击杀其他内鬼");
 			ModuleManager.noKillChecks.KillAsPhantom = GUILayout.Toggle(ModuleManager.noKillChecks.KillAsPhantom, "隐身时击杀");
 			ModuleManager.noKillChecks.KillVentedPlayers = GUILayout.Toggle(ModuleManager.noKillChecks.KillVentedPlayers, "击杀管道中的玩家（仅房主）");

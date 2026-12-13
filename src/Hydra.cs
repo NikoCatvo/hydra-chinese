@@ -11,7 +11,7 @@ using UnityEngine;
 
 namespace HydraMenu;
 
-[BepInPlugin("com.mrd.hydramenu", "Hydra", "2.2.0.0")]
+[BepInPlugin("com.mrd.hydramenu", "Hydra", "2.3.0.0")]
 [BepInProcess("Among Us.exe")]
 internal class Hydra : BasePlugin
 {
@@ -51,19 +51,6 @@ internal class Hydra : BasePlugin
 	public static void Eject()
 	{
 		harmony.UnpatchSelf();
-
-		notifications.ClearNotifications();
-
-		// Some modules and routines include cleanup in the OnDisable method, which we need to trigger
-		foreach(Module module in modules.moduleList)
-		{
-			module.Enabled = false;
-		}
-
-		foreach(Routine routine in routines.routineList)
-		{
-			routine.Enabled = false;
-		}
 
 		Object.Destroy(mainUI);
 		Object.Destroy(notifications);

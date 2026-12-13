@@ -1,13 +1,10 @@
 ﻿using AmongUs.Data;
 using AmongUs.GameOptions;
-using BepInEx.Unity.IL2CPP.Utils.Collections;
 using HydraMenu.assets;
 using HydraMenu.modules;
 using HydraMenu.network;
-using HydraMenu.ui;
 using InnerNet;
 using System;
-using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 
@@ -52,6 +49,7 @@ namespace HydraMenu.ui.sections
 
 		private Controls.PlayerColors selectedColor = Controls.PlayerColors.Red;
 		private int selectedVent = 0;
+		private uint selectedLevel = 200;
 
 		public override void HandleSubsectionMove(int offset)
 		{
@@ -147,8 +145,8 @@ namespace HydraMenu.ui.sections
 				bool streamerMode = DataManager.Settings.Gameplay.StreamerMode;
 
 				playerInfo +=
-					$"\n好友代码：" + (streamerMode ? "已隐藏" : target.Data.FriendCode) +
-					$"\nPUID：" + (streamerMode ? "已隐藏" : target.Data.Puid) +
+					$"\n好友代码：" + (streamerMode ? "REDACTED" : target.Data.FriendCode) +
+					$"\nPUID：" + (streamerMode ? "REDACTED" : target.Data.Puid) +
 					$"\n等级：{target.Data.PlayerLevel + 1}" +
 					$"\n设备：{GameAssets.GetPlatformName(platform.Platform)}" +
 					(target.OwnerId == AmongUsClient.Instance.HostId ? "\n房主：是" : "");
@@ -156,18 +154,18 @@ namespace HydraMenu.ui.sections
 
 			GUILayout.Label(playerInfo);
 
-			ModuleManager.spectatePlayer.Enabled = Controls.PlayerSpecificToggle("观战", target, ref ModuleManager.spectatePlayer.target);
-			Hydra.routines.petPlayer.Enabled = Controls.PlayerSpecificToggle("抚摸玩家", target, ref Hydra.routines.petPlayer.target);
-			Hydra.routines.playerFollower.Enabled = Controls.PlayerSpecificToggle("跟随", target, ref Hydra.routines.playerFollower.target);
-			Hydra.routines.jailPlayer.Enabled = Controls.PlayerSpecificToggle("关进监狱", target, Hydra.routines.jailPlayer.targets);
-			Hydra.routines.teleportSpammer.Enabled = Controls.PlayerSpecificToggle("刷屏传送", target, Hydra.routines.teleportSpammer.targets);
+			Controls.PlayerSpecificToggle("观战", ModuleManager.spectatePlayer, target);
+			Controls.PlayerSpecificToggle("抚摸玩家", Hydra.routines.petPlayer, target);
+			Controls.PlayerSpecificToggle("跟随", Hydra.routines.playerFollower, target);
+			Controls.PlayerSpecificToggle("关进监狱", Hydra.routines.jailPlayer, target);
+			Controls.PlayerSpecificToggle("刷屏传送", Hydra.routines.teleportSpammer, target);
 
 			if(!hasAnticheat)
 			{
-				Hydra.routines.ziplineSpammer.Enabled = Controls.PlayerSpecificToggle("刷屏滑索", target, Hydra.routines.ziplineSpammer.targets);
+				Controls.PlayerSpecificToggle("刷屏滑索", Hydra.routines.ziplineSpammer, target);
 			}
 
-			ModuleManager.whisper.Enabled = Controls.PlayerSpecificToggle("私聊", target, ref ModuleManager.whisper.target);
+			Controls.PlayerSpecificToggle("私聊", ModuleManager.whisper, target);
 
 			GUILayout.BeginHorizontal();
 			if(GUILayout.Button("传送"))
@@ -216,9 +214,9 @@ namespace HydraMenu.ui.sections
 			}
 			GUILayout.EndHorizontal();
 
-			SortedDictionary<int, string> vents = MapAssets.GetVents();
+			SortedList<int, string> vents = MapAssets.GetVents();
 
-			GUILayout.Label($"把玩家传送到管道：{vents.GetValueOrDefault(selectedVent, "无")}");
+			GUILayout.Label($"把玩家传送到管道：{vents.GetValueOrDefault(selectedVent, "N/A")}");
 			selectedVent = Controls.HorizontalVentSlider(vents, selectedVent);
 			if(GUILayout.Button("传送"))
 			{
@@ -228,10 +226,21 @@ namespace HydraMenu.ui.sections
 			GUILayout.Space(5);
 			GUILayout.Label("仅房主功能：" + (AmongUsClient.Instance.AmHost ? "" : "\n（使用这些功能会让你被踢出！）"));
 
-			ModuleManager.autoReportBodies.Enabled = Controls.PlayerSpecificToggle("自动报告尸体为", target, ref ModuleManager.autoReportBodies.target);
-			Hydra.routines.discoHost.Enabled = Controls.PlayerSpecificToggle("迪斯科模式", target, Hydra.routines.discoHost.targets);
-			ModuleManager.voteImmune.Enabled = Controls.PlayerSpecificToggle("投票免疫", target, ModuleManager.voteImmune.targets);
-			Hydra.routines.voteSpammer.Enabled = Controls.PlayerSpecificToggle("刷屏投票为", target, Hydra.routines.voteSpammer.targets);
+			Controls.PlayerSpecificToggle("自动报告尸体为", ModuleManager.autoReportBodies, target);
+			Controls.PlayerSpecificToggle("迪斯科模式", Hydra.routines.discoHost, target);
+			Controls.PlayerSpecificToggle("无限角色冷却", Hydra.routines.infiniteRoleCooldown, target);
+			Controls.PlayerSpecificToggle("投票免疫", ModuleManager.voteImmune, target);
+			Controls.PlayerSpecificToggle("刷屏投票为", Hydra.routines.voteSpammer, target);
+
+			if(GUILayout.Button("复活玩家"))
+			{
+				Utilities.RevivePlayer(target);
+			}
+
+			if(GUILayout.Button("给予穿墙"))
+			{
+				Utilities.GiveNoclip(target);
+			}
 
 			if(GUILayout.Button("强制召开会议为"))
 			{
@@ -258,7 +267,7 @@ namespace HydraMenu.ui.sections
 
 			if(GUILayout.Button("栽赃杀死所有人"))
 			{
-				target.StartCoroutine(AttemptFrameForKillingAll(target).WrapToIl2Cpp());
+				AttemptFrameForKillingAll(target);
 			}
 
 			GUILayout.BeginHorizontal();
@@ -335,7 +344,7 @@ namespace HydraMenu.ui.sections
 			/*
 			// The problem with changing the TaskBarMode is that if we remove the task bar, we are not able to bring it back
 			GUILayout.BeginHorizontal();
-			if(GUILayout.Button("Hide Task Bar"))
+			if(GUILayout.Button("隐藏任务栏"))
 			{
 				IGameOptions gameOptions = GameOptions.CreateCloneOptions(GameManager.Instance.LogicOptions.currentGameOptions);
 				gameOptions.SetInt(Int32OptionNames.TaskBarMode, (int)TaskBarMode.Invisible);
@@ -343,7 +352,7 @@ namespace HydraMenu.ui.sections
 				GameOptions.SendGameOptionsToClient(gameOptions, target.OwnerId);
 			}
 
-			if(GUILayout.Button("Show Task Bar"))
+			if(GUILayout.Button("显示任务栏"))
 			{
 				IGameOptions gameOptions = GameOptions.CreateCloneOptions(GameManager.Instance.LogicOptions.currentGameOptions);
 				gameOptions.SetInt(Int32OptionNames.TaskBarMode, (int)TaskBarMode.Normal);
@@ -367,6 +376,23 @@ namespace HydraMenu.ui.sections
 			{
 				target.RpcSetColor((byte)selectedColor);
 			}
+
+			// In SpooferSection we also have buttons such as -100 and +100 for more granular control over the player's level
+			// but looking back I really do not like that code and would rather not duplicate it...
+			GUILayout.Label($"更改等级为：{selectedLevel}");
+			selectedLevel = (uint)GUILayout.HorizontalSlider(selectedLevel, 0, 200);
+
+			GUILayout.BeginHorizontal();
+			if(GUILayout.Button("搞笑等级"))
+			{
+				selectedLevel = 69420;
+			}
+
+			if(GUILayout.Button("设置等级"))
+			{
+				Utilities.SetPlayerLevel(target, selectedLevel);
+			}
+			GUILayout.EndHorizontal();
 		}
 
 		private void AssignTasks(PlayerControl target, byte[] tasks)
@@ -374,7 +400,7 @@ namespace HydraMenu.ui.sections
 			bool hasAnticheat = Utilities.IsAnticheatPresent();
 			if(hasAnticheat && !AmongUsClient.Instance.AmHost)
 			{
-				Hydra.notifications.Send("分配任务", "只有房主才能使用该功能。");
+				Hydra.notifications.Send("分配任务", "只有房主才能使用此功能。");
 				return;
 			}
 
@@ -433,7 +459,7 @@ namespace HydraMenu.ui.sections
 		{
 			if(Utilities.IsAnticheatPresent() && !AmongUsClient.Instance.AmHost)
 			{
-				Hydra.notifications.Send("强制投票", "你必须先成为房间房主才能使用该功能。");
+				Hydra.notifications.Send("强制投票", "只有房主才能使用此功能。");
 				return;
 			}
 
@@ -464,7 +490,7 @@ namespace HydraMenu.ui.sections
 		{
 			if(Utilities.IsAnticheatPresent() && !AmongUsClient.Instance.AmHost)
 			{
-				Hydra.notifications.Send("放逐玩家", "你必须先成为房间房主才能使用该功能。");
+				Hydra.notifications.Send("放逐玩家", "只有房主才能使用此功能。");
 				return;
 			}
 
@@ -484,7 +510,7 @@ namespace HydraMenu.ui.sections
 			batch.FinishBatch();
 		}
 
-		private IEnumerator AttemptFrameForKillingAll(PlayerControl target)
+		private void AttemptFrameForKillingAll(PlayerControl target)
 		{
 			Hydra.Log.LogInfo($"Attempting to frame {target.Data.PlayerName} for killing all players...");
 
@@ -492,16 +518,14 @@ namespace HydraMenu.ui.sections
 			if(hasAnticheat && !AmongUsClient.Instance.AmHost)
 			{
 				Hydra.notifications.Send("栽赃", "你必须先成为房间房主才能使用该选项。");
-				yield break;
+				return;
 			}
 
 			if(hasAnticheat && AmongUsClient.Instance.GameState != InnerNetClient.GameStates.Started)
 			{
 				Hydra.notifications.Send("栽赃", "需要游戏已经开始，该选项才能生效。");
-				yield break;
+				return;
 			}
-
-			ModuleManager.disableGameEnd.Enabled = true;
 
 			if(target != PlayerControl.LocalPlayer)
 			{
@@ -510,17 +534,23 @@ namespace HydraMenu.ui.sections
 				Utilities.ShapeshiftPlayer(PlayerControl.LocalPlayer, target, false);
 			}
 
+			BatchedMessage batch = new BatchedMessage();
+			int packingLimit = AmongUsClient.Instance.GetMaxMessagePackingLimit();
+
 			foreach(PlayerControl player in PlayerControl.AllPlayerControls)
 			{
 				if(player == target) continue;
 
-				PlayerControl.LocalPlayer.RpcMurderPlayer(player, true);
+				if(batch.msgCount >= packingLimit)
+				{
+					batch.FinishBatch();
+					batch = new BatchedMessage();
+				}
+
+				batch.QueueMurderPlayer(target, player, MurderResultFlags.Succeeded);
 			}
 
-			// Wait three seconds so all players can see which player we are framing
-			yield return Effects.Wait(3.0f);
-
-			ModuleManager.disableGameEnd.Enabled = false;
+			batch.FinishBatch();
 			Hydra.notifications.Send("栽赃", $"已栽赃 {target.Data.PlayerName} 杀死所有人！");
 		}
 	}

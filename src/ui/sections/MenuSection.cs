@@ -12,7 +12,7 @@ namespace HydraMenu.ui.sections
 
 		public override void Render()
 		{
-			// GUILayout.Label($"Texture 2D memory usage: {Texture2D.currentTextureMemory}");
+			// GUILayout.Label($"Texture 2D 内存占用：{Texture2D.currentTextureMemory}");
 			Hydra.notifications.DisableNotifications = GUILayout.Toggle(Hydra.notifications.DisableNotifications, "禁用通知");
 
 			GUILayout.Label($"主题色：{Lang.Tr(Styles.primaryColor)}");

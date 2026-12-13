@@ -1,17 +1,18 @@
-﻿using HydraMenu.modules;
+﻿using HydraMenu.features;
+using HydraMenu.modules;
 using HydraMenu.network;
 using System.Collections.Generic;
 using UnityEngine;
 
 namespace HydraMenu.routines
 {
-	internal class VoteSpammer : Routine
+	internal class VoteSpammer : Routine, IMultiPlayerSpecificToggle, IGlobalPlayerToggle
 	{
 		public VoteSpammer() : base("VoteSpammer") { }
 
-		public readonly HashSet<int> targets = new HashSet<int>();
+		private readonly HashSet<int> targets = new HashSet<int>();
 
-		public readonly float VOTE_DELAY = 1.0f;
+		private readonly float VOTE_DELAY = 1.0f;
 		private float timeElapsed = 0.0f;
 
 		public override void Run()
@@ -25,7 +26,7 @@ namespace HydraMenu.routines
 
 			foreach(PlayerControl player in PlayerControl.AllPlayerControls)
 			{
-				if(!IsGlobal && !targets.Contains(player.GetHashCode())) continue;
+				if(!IsGlobal() && !targets.Contains(player.GetHashCode())) continue;
 
 				if(batch.msgCount >= packingLimit)
 				{
@@ -39,20 +40,45 @@ namespace HydraMenu.routines
 			batch.FinishBatch();
 		}
 
-		private bool IsGlobal
+		public bool IsGlobal()
 		{
-			get { return targets.Count == 1 && targets.Contains(int.MaxValue); }
+			return targets.Count == 1 && targets.Contains(int.MaxValue);
+		}
+
+		public bool IsTarget(PlayerControl player)
+		{
+			return targets.Contains(player.GetHashCode());
+		}
+
+		public void AddTarget(PlayerControl target)
+		{
+			targets.Add(target.GetHashCode());
+			Enabled = targets.Count != 0;
+		}
+
+		public void RemoveTarget(PlayerControl target)
+		{
+			targets.Remove(target.GetHashCode());
+			Enabled = targets.Count != 0;
+		}
+
+		public void SetGlobal(bool global)
+		{
+			if(global)
+			{
+				targets.Add(int.MaxValue);
+			}
+			else
+			{
+				targets.Remove(int.MaxValue);
+			}
+
+			Enabled = targets.Count != 0;
 		}
 
 		private void OnMeetingEnd()
 		{
 			Hydra.notifications.Send("投票刷屏", "投票刷屏已关闭，因为当前会议已结束。");
-			Enabled = false;
-		}
-
-		private void OnDisconnect()
-		{
-			Hydra.notifications.Send("投票刷屏", "投票刷屏已关闭，因为你已离开游戏。");
 			Enabled = false;
 		}
 
@@ -73,7 +99,6 @@ namespace HydraMenu.routines
 			}
 
 			EventCoordinator.OnMeetingEnd += OnMeetingEnd;
-			EventCoordinator.OnDisconnect += OnDisconnect;
 		}
 
 		protected override void OnDisable()
@@ -81,7 +106,6 @@ namespace HydraMenu.routines
 			targets.Clear();
 
 			EventCoordinator.OnMeetingEnd -= OnMeetingEnd;
-			EventCoordinator.OnDisconnect -= OnDisconnect;
 		}
 	}
 }

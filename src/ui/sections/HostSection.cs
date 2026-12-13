@@ -1,7 +1,8 @@
-﻿using BepInEx.Unity.IL2CPP.Utils.Collections;
+﻿using AmongUs.GameOptions;
+using BepInEx.Unity.IL2CPP.Utils.Collections;
+using Hazel;
 using HydraMenu.modules;
 using HydraMenu.network;
-using HydraMenu.ui;
 using InnerNet;
 using System;
 using System.Collections;
@@ -35,27 +36,33 @@ namespace HydraMenu.ui.sections
 
 			bool hasAnticheat = Utilities.IsAnticheatPresent();
 
-			ModuleManager.banMidGame.Enabled = GUILayout.Toggle(ModuleManager.banMidGame.Enabled, "可在游戏中途封禁玩家");
+			Controls.FeatureToggle(ModuleManager.banMidGame, "可在游戏中途封禁玩家");
+			Controls.FeatureToggle(ModuleManager.extendLobbyTimer, "延长大厅倒计时");
 
-			ModuleManager.flipSkeld.Enabled = GUILayout.Toggle(ModuleManager.flipSkeld.Enabled, "使用翻转的太空飞船地图");
+			Controls.FeatureToggle(ModuleManager.flipSkeld, "使用翻转的太空飞船地图");
 
-			ModuleManager.disableGameEnd.Enabled = GUILayout.Toggle(ModuleManager.disableGameEnd.Enabled, "禁用游戏结束");
-			ModuleManager.disableSporeTriggers.Enabled = GUILayout.Toggle(ModuleManager.disableSporeTriggers.Enabled, "禁用孢子触发");
-			ModuleManager.disableVentClean.Enabled = GUILayout.Toggle(ModuleManager.disableVentClean.Enabled, "禁用管道清理");
+			Controls.FeatureToggle(ModuleManager.disableGameEnd, "禁用游戏结束");
+			Controls.FeatureToggle(ModuleManager.disableSporeTriggers, "禁用孢子触发");
+			Controls.FeatureToggle(ModuleManager.disableVentClean, "禁用管道清理");
 
 			if(!hasAnticheat)
 			{
-				ModuleManager.disableZipline.Enabled = GUILayout.Toggle(ModuleManager.disableZipline.Enabled, "禁用滑索");
+				Controls.FeatureToggle(ModuleManager.disableZipline, "禁用滑索");
 			}
 
 			GUILayout.BeginHorizontal();
-			ModuleManager.blockLowLevels.Enabled = GUILayout.Toggle(ModuleManager.blockLowLevels.Enabled, $"踢出等级低于 {ModuleManager.blockLowLevels.MinLevel} 的玩家");
+			Controls.FeatureToggle(ModuleManager.blockLowLevels, $"踢出等级低于 {ModuleManager.blockLowLevels.MinLevel} 的玩家");
 			ModuleManager.blockLowLevels.MinLevel = (uint)GUILayout.HorizontalSlider(ModuleManager.blockLowLevels.MinLevel, 0, 100);
 			GUILayout.EndHorizontal();
 
 			if(GUILayout.Button("强制开始游戏"))
 			{
 				ForceStartGame();
+			}
+
+			if(GUILayout.Button("复活"))
+			{
+				Utilities.RevivePlayer(PlayerControl.LocalPlayer);
 			}
 
 			if(GUILayout.Button("杀死所有人"))
@@ -66,19 +73,17 @@ namespace HydraMenu.ui.sections
 			GUILayout.BeginHorizontal();
 			if(GUILayout.Button("强制船员胜利"))
 			{
-				// Just in case the user has this enabled
-				ModuleManager.disableGameEnd.Enabled = false;
+				GameOverReason reason = GameManager.Instance.IsNormal() ? GameOverReason.CrewmatesByTask : GameOverReason.HideAndSeek_CrewmatesByTimer;
 
-				GameManager.Instance.RpcEndGame(GameOverReason.CrewmatesByTask, false);
+				EndGame(reason, false);
 				Hydra.notifications.Send("游戏结束", "你以船员胜利结束了游戏。", 5);
 			}
 
 			if(GUILayout.Button("强制内鬼胜利"))
 			{
-				// Just in case the user has this enabled
-				ModuleManager.disableGameEnd.Enabled = false;
+				GameOverReason reason = GameManager.Instance.IsNormal() ? GameOverReason.ImpostorsByKill : GameOverReason.HideAndSeek_ImpostorsByKills;
 
-				GameManager.Instance.RpcEndGame(GameOverReason.ImpostorsByKill, false);
+				EndGame(reason, false);
 				Hydra.notifications.Send("游戏结束", "你以内鬼胜利结束了游戏。", 5);
 			}
 			GUILayout.EndHorizontal();
@@ -120,16 +125,16 @@ namespace HydraMenu.ui.sections
 
 			GUILayout.Space(5);
 			GUILayout.Label("为下一局分配角色：");
-			ModuleManager.assignRoles.Enabled = GUILayout.Toggle(ModuleManager.assignRoles.Enabled, "启用");
+			Controls.FeatureToggle(ModuleManager.assignRoles, "启用");
 			GUILayout.Label($"要分配的角色：{Lang.Tr(ModuleManager.assignRoles.AssignedRole)}");
 			ModuleManager.assignRoles.AssignedRole = Controls.HorizontalRoleSlider(ModuleManager.assignRoles.AssignedRole);
 
 			GUILayout.Space(5);
 			GUILayout.Label("会议控制：");
-			ModuleManager.disableMeetings.Enabled = GUILayout.Toggle(ModuleManager.disableMeetings.Enabled, "禁用会议");
-			Hydra.routines.reportBodySpam.Enabled = GUILayout.Toggle(Hydra.routines.reportBodySpam.Enabled, "刷屏报告尸体");
-			ModuleManager.voteImmune.Enabled = Controls.PlayerSpecificToggle("投票免疫", PlayerControl.LocalPlayer, ModuleManager.voteImmune.targets);
-			Hydra.routines.voteSpammer.Enabled = Controls.GlobalPlayerSpecificToggle("刷屏投票", Hydra.routines.voteSpammer.targets);
+			Controls.FeatureToggle(ModuleManager.disableMeetings, "禁用会议");
+			Controls.FeatureToggle(Hydra.routines.reportBodySpam, "刷屏报告尸体");
+			Controls.PlayerSpecificToggle("投票免疫", ModuleManager.voteImmune, PlayerControl.LocalPlayer);
+			Controls.GlobalPlayerSpecificToggle("刷屏投票", Hydra.routines.voteSpammer);
 
 			if(GUILayout.Button("关闭会议"))
 			{
@@ -140,18 +145,18 @@ namespace HydraMenu.ui.sections
 			GUILayout.Label("变形控制：");
 			if(GUILayout.Button("让所有人变成我"))
 			{
-				AmongUsClient.Instance.StartCoroutine(ShapeshiftAll(PlayerControl.LocalPlayer).WrapToIl2Cpp());
+				ShapeshiftAll(PlayerControl.LocalPlayer);
 			}
 
 			if(GUILayout.Button("让所有人变成随机玩家"))
 			{
 				PlayerControl target = Utilities.GetRandomPlayer(false, false, false, false);
-				AmongUsClient.Instance.StartCoroutine(ShapeshiftAll(target).WrapToIl2Cpp());
+				ShapeshiftAll(target);
 			}
 
 			if(GUILayout.Button("还原所有变形"))
 			{
-				AmongUsClient.Instance.StartCoroutine(RevertAllShapeshift().WrapToIl2Cpp());
+				RevertAllShapeshift();
 			}
 
 			GUILayout.Space(5);
@@ -172,7 +177,7 @@ namespace HydraMenu.ui.sections
 				batch.FinishBatch();
 			}
 
-			Hydra.routines.discoHost.Enabled = Controls.GlobalPlayerSpecificToggle("迪斯科派对", Hydra.routines.discoHost.targets);
+			Controls.GlobalPlayerSpecificToggle("迪斯科派对", Hydra.routines.discoHost);
 
 			GUILayout.Label($"颜色随机化延迟：{Hydra.routines.discoHost.RandomizationDelay:F2}s");
 			Hydra.routines.discoHost.RandomizationDelay = GUILayout.HorizontalSlider(Hydra.routines.discoHost.RandomizationDelay, 0.1f, 2.0f);
@@ -203,6 +208,27 @@ namespace HydraMenu.ui.sections
 			{
 				HudManager.Instance.StartCoroutine(HudManager.Instance.CoShowIntro());
 			}
+		}
+
+		private void EndGame(GameOverReason reason, bool showAds = false)
+		{
+			bool hasAnticheat = Utilities.IsAnticheatPresent();
+			if(hasAnticheat && !AmongUsClient.Instance.AmHost)
+			{
+				Hydra.notifications.Send("结束游戏", "只有房主才能使用此功能。");
+				return;
+			}
+
+			if(hasAnticheat && AmongUsClient.Instance.GameState != InnerNetClient.GameStates.Started)
+			{
+				Hydra.notifications.Send("结束游戏", "游戏开始后才能使用此功能。");
+				return;
+			}
+
+			MessageWriter writer = AmongUsClient.Instance.StartEndGame();
+			writer.Write((byte)reason);
+			writer.Write(showAds);
+			AmongUsClient.Instance.FinishEndGame(writer);
 		}
 
 		private static void KillAllPlayers()
@@ -361,43 +387,110 @@ namespace HydraMenu.ui.sections
 			batch.FinishBatch();
 		}
 
-		private static IEnumerator ShapeshiftAll(PlayerControl target)
+		private static void ShapeshiftAll(PlayerControl target, bool shouldAnimate = true)
 		{
-			if(Utilities.IsAnticheatPresent() && !AmongUsClient.Instance.AmHost)
+			bool hasAnticheat = Utilities.IsAnticheatPresent();
+			if(hasAnticheat && !AmongUsClient.Instance.AmHost)
 			{
-				Hydra.notifications.Send("变形玩家", "你需要是房间房主才能使用该功能。");
-				yield break;
+				Hydra.notifications.Send("变形玩家", "只有房主才能使用此功能。");
+				return;
 			}
 
-			PlayerControl[] allPlayers = PlayerControl.AllPlayerControls.ToArray();
-			foreach(PlayerControl player in allPlayers)
+			if(hasAnticheat && AmongUsClient.Instance.GameState != InnerNetClient.GameStates.Started)
 			{
-				if(player == target || player.shapeshiftTargetPlayerId == target.PlayerId) continue;
-
-				Utilities.ShapeshiftPlayer(player, target);
-
-				// This function can send up to 42 reliable messages at once, so we need to implement a delay to avoid getting disconnected
-				yield return Effects.Wait(0.05f);
+				Hydra.notifications.Send("变形玩家", "需要游戏已经开始，该选项才能生效。");
+				return;
 			}
+
+			if(hasAnticheat && ModuleManager.npiShim.Enabled)
+			{
+				Hydra.notifications.Send("变形玩家", "该功能当前不可用。");
+				return;
+			}
+
+			int packingLimit = AmongUsClient.Instance.GetMaxMessagePackingLimit();
+
+			BatchedMessage batch = new BatchedMessage();
+
+			foreach(PlayerControl victim in PlayerControl.AllPlayerControls)
+			{
+				if((victim == target && victim.shapeshiftTargetPlayerId == -1) || victim.shapeshiftTargetPlayerId == target.PlayerId) continue;
+
+				bool useBypass = hasAnticheat && victim.Data.RoleType != RoleTypes.Shapeshifter;
+				if(batch.msgCount + (useBypass ? 3 : 1) > packingLimit)
+				{
+					batch.FinishBatch();
+					batch = new BatchedMessage();
+				}
+
+				if(useBypass)
+				{
+					RoleTypes currentRole = victim.Data.RoleType;
+
+					batch.QueueSetRole(victim, RoleTypes.Shapeshifter, true);
+					batch.QueueShapeshift(victim, target, shouldAnimate);
+					batch.QueueSetRole(victim, currentRole, true);
+				}
+				else
+				{
+					batch.QueueShapeshift(victim, target, shouldAnimate);
+				}
+			}
+
+			batch.FinishBatch();
 		}
 
-		private static IEnumerator RevertAllShapeshift()
+		private static void RevertAllShapeshift(bool shouldAnimate = true)
 		{
-			if(Utilities.IsAnticheatPresent() && !AmongUsClient.Instance.AmHost)
+			bool hasAnticheat = Utilities.IsAnticheatPresent();
+			if(hasAnticheat && !AmongUsClient.Instance.AmHost)
 			{
-				Hydra.notifications.Send("变形玩家", "你需要是房间房主才能使用该功能。");
-				yield break;
+				Hydra.notifications.Send("变形玩家", "只有房主才能使用此功能。");
+				return;
 			}
 
-			PlayerControl[] allPlayers = PlayerControl.AllPlayerControls.ToArray();
-			foreach(PlayerControl player in allPlayers)
+			if(hasAnticheat && AmongUsClient.Instance.GameState != InnerNetClient.GameStates.Started)
 			{
-				if(player.shapeshiftTargetPlayerId == -1) continue;
-
-				Utilities.ShapeshiftPlayer(player, player);
-
-				yield return Effects.Wait(0.05f);
+				Hydra.notifications.Send("变形玩家", "需要游戏已经开始，该选项才能生效。");
+				return;
 			}
+
+			if(hasAnticheat && ModuleManager.npiShim.Enabled)
+			{
+				Hydra.notifications.Send("变形玩家", "该功能当前不可用。");
+				return;
+			}
+
+			int packingLimit = AmongUsClient.Instance.GetMaxMessagePackingLimit();
+
+			BatchedMessage batch = new BatchedMessage();
+
+			foreach(PlayerControl victim in PlayerControl.AllPlayerControls)
+			{
+				if(victim.shapeshiftTargetPlayerId == -1) continue;
+
+				bool useBypass = hasAnticheat && victim.Data.RoleType != RoleTypes.Shapeshifter;
+				if(batch.msgCount + (useBypass ? 3 : 1) > packingLimit)
+				{
+					batch.FinishBatch();
+					batch = new BatchedMessage();
+				}
+
+				if(useBypass)
+				{
+					RoleTypes currentRole = victim.Data.RoleType;
+
+					batch.QueueSetRole(victim, RoleTypes.Shapeshifter, true);
+					batch.QueueShapeshift(victim, victim, shouldAnimate);
+					batch.QueueSetRole(victim, currentRole, true);
+				}
+				else
+				{
+					batch.QueueShapeshift(victim, victim, shouldAnimate);
+				}
+			}
+
+			batch.FinishBatch();
 		}
 	}
 }

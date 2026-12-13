@@ -1,14 +1,15 @@
-﻿using HydraMenu.modules;
+﻿using HydraMenu.features;
+using HydraMenu.modules;
 using InnerNet;
 using UnityEngine;
 
 namespace HydraMenu.routines
 {
-	public class PlayerFollowerRoutine : Routine
+	public class PlayerFollowerRoutine : Routine, IPlayerSpecificToggle
 	{
 		public PlayerFollowerRoutine() : base("PlayerFollower") { }
 
-		public PlayerControl target;
+		private PlayerControl target;
 
 		public override void Run()
 		{
@@ -27,10 +28,15 @@ namespace HydraMenu.routines
 			PlayerControl.LocalPlayer.transform.position = target.transform.position;
 		}
 
-		private void OnDisconnect()
+		public PlayerControl GetTarget()
 		{
-			Hydra.notifications.Send("跟随玩家", "跟随玩家已关闭，因为你已离开游戏。", 10);
-			Enabled = false;
+			return target;
+		}
+
+		public void SetTarget(PlayerControl target)
+		{
+			this.target = target;
+			Enabled = target != null;
 		}
 
 		private void OnPlayerDisconnect(ClientData client, DisconnectReasons reason)
@@ -52,7 +58,6 @@ namespace HydraMenu.routines
 			PlayerControl.LocalPlayer.moveable = false;
 			PlayerControl.LocalPlayer.NetTransform.body.velocity = Vector2.zero;
 
-			EventCoordinator.OnDisconnect += OnDisconnect;
 			EventCoordinator.OnPlayerDisconnect += OnPlayerDisconnect;
 		}
 
@@ -65,7 +70,6 @@ namespace HydraMenu.routines
 				PlayerControl.LocalPlayer.moveable = true;
 			}
 
-			EventCoordinator.OnDisconnect -= OnDisconnect;
 			EventCoordinator.OnPlayerDisconnect -= OnPlayerDisconnect;
 		}
 	}

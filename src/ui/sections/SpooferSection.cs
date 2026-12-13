@@ -12,7 +12,7 @@ namespace HydraMenu.ui.sections
 		public override void Render()
 		{
 			GUILayout.Label("版本伪装：");
-			ModuleManager.spoofVersion.Enabled = GUILayout.Toggle(ModuleManager.spoofVersion.Enabled, "启用版本伪装");
+			Controls.FeatureToggle(ModuleManager.spoofVersion, "启用版本伪装");
 
 			GUILayout.Label($"伪装版本：{GameAssets.BroadcastVersions[ModuleManager.spoofVersion.SpoofedVersion]}（{ModuleManager.spoofVersion.SpoofedVersion}）");
 			ModuleManager.spoofVersion.SpoofedVersion = Controls.HorizontalListSlider(GameAssets.BroadcastVersions, ModuleManager.spoofVersion.SpoofedVersion);
@@ -24,8 +24,8 @@ namespace HydraMenu.ui.sections
 
 			GUILayout.Space(5);
 			GUILayout.Label("等级伪装：");
+			Controls.FeatureToggle(ModuleManager.spoofLevel, "启用");
 
-			ModuleManager.spoofLevel.Enabled = GUILayout.Toggle(ModuleManager.spoofLevel.Enabled, "启用");
 			GUILayout.Label($"伪装等级：{ModuleManager.spoofLevel.SpoofedLevel}");
 			ModuleManager.spoofLevel.SpoofedLevel = (uint)GUILayout.HorizontalSlider(ModuleManager.spoofLevel.SpoofedLevel, 1, 200);
 

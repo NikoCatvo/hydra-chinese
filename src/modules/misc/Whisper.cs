@@ -1,11 +1,13 @@
-﻿using HarmonyLib;
+﻿using AmongUs.QuickChat;
+using HarmonyLib;
+using HydraMenu.features;
 using HydraMenu.network;
 using InnerNet;
 using UnityEngine;
 
 namespace HydraMenu.modules.misc
 {
-	internal class Whisper : Module
+	internal class Whisper : Module, IPlayerSpecificToggle
 	{
 		public Whisper() : base("Whisper") { }
 
@@ -14,7 +16,7 @@ namespace HydraMenu.modules.misc
 			get { return ModuleManager.whisper; }
 		}
 
-		public PlayerControl target;
+		private PlayerControl target;
 
 		[HarmonyPatch(typeof(PlayerControl), nameof(PlayerControl.RpcSendChat))]
 		class OnChat
@@ -32,6 +34,27 @@ namespace HydraMenu.modules.misc
 				}
 
 				AddChatBubble(__instance, Instance.target, chatText);
+
+				return false;
+			}
+		}
+
+		[HarmonyPatch(typeof(PlayerControl), nameof(PlayerControl.RpcSendQuickChat))]
+		class OnQuickChat
+		{
+			static bool Prefix(PlayerControl __instance, QuickChatPhraseBuilderResult data)
+			{
+				if(!Instance.Enabled) return true;
+
+				// Avoid two chat bubbles from showing up if we are whispering to ourselves
+				if(__instance != Instance.target)
+				{
+					BatchedMessage batch = new BatchedMessage(Instance.target.OwnerId);
+					batch.QueueSendQuickChat(__instance, data);
+					batch.FinishBatch();
+				}
+
+				AddChatBubble(__instance, Instance.target, data.ToChatText());
 
 				return false;
 			}
@@ -65,11 +88,28 @@ namespace HydraMenu.modules.misc
 			}
 		}
 
+		public PlayerControl GetTarget()
+		{
+			return target;
+		}
+
+		public void SetTarget(PlayerControl target)
+		{
+			this.target = target;
+			Enabled = target != null;
+		}
+
 		private void OnPlayerDisconnect(ClientData client, DisconnectReasons reason)
 		{
 			if(client.Character != target) return;
 
 			Hydra.notifications.Send("私聊", "私聊对象已离开游戏，私聊已关闭。");
+			Enabled = false;
+		}
+
+		private void OnGameEnd(EndGameResult result)
+		{
+			Hydra.notifications.Send("私聊", "游戏已结束，私聊已关闭。", 10);
 			Enabled = false;
 		}
 
@@ -89,6 +129,7 @@ namespace HydraMenu.modules.misc
 
 			EventCoordinator.OnPlayerDisconnect += OnPlayerDisconnect;
 			EventCoordinator.OnDisconnect += OnDisconnect;
+			EventCoordinator.OnGameEnd += OnGameEnd;
 		}
 
 		protected override void OnDisable()
@@ -97,6 +138,7 @@ namespace HydraMenu.modules.misc
 
 			EventCoordinator.OnPlayerDisconnect -= OnPlayerDisconnect;
 			EventCoordinator.OnDisconnect -= OnDisconnect;
+			EventCoordinator.OnGameEnd += OnGameEnd;
 		}
 	}
 }

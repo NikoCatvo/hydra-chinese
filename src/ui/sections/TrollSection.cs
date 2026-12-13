@@ -26,63 +26,45 @@ namespace HydraMenu.ui.sections
 				GUILayout.Label("你当前不在对局中，这些选项将无法使用。");
 			}
 
-			ModuleManager.blackout.Enabled = GUILayout.Toggle(ModuleManager.blackout.Enabled, "全场停电");
-			ModuleManager.crashLobby.Enabled = GUILayout.Toggle(ModuleManager.crashLobby.Enabled, "排队崩溃房间");
-			ModuleManager.autoReportBodies.Enabled = Controls.PlayerSpecificToggle("自动报告尸体", PlayerControl.LocalPlayer, ref ModuleManager.autoReportBodies.target);
-			Hydra.routines.autoTriggerSpores.Enabled = GUILayout.Toggle(Hydra.routines.autoTriggerSpores.Enabled, "自动触发孢子");
-			ModuleManager.disableCameras.Enabled = GUILayout.Toggle(ModuleManager.disableCameras.Enabled, "禁用监控摄像头");
-			ModuleManager.disableCloseDoors.Enabled = GUILayout.Toggle(ModuleManager.disableCloseDoors.Enabled, "禁用关门");
-			ModuleManager.disableSabotages.Enabled = GUILayout.Toggle(ModuleManager.disableSabotages.Enabled, "禁用破坏");
-			ModuleManager.disableVents.Enabled = GUILayout.Toggle(ModuleManager.disableVents.Enabled, "禁用管道");
-			Hydra.routines.glitterBomb.Enabled = GUILayout.Toggle(Hydra.routines.glitterBomb.Enabled, "闪光弹");
+			Controls.FeatureToggle(ModuleManager.blackout, "全场停电");
+			Controls.FeatureToggle(ModuleManager.crashLobby, "排队崩溃房间");
+			Controls.PlayerSpecificToggle("自动报告尸体", ModuleManager.autoReportBodies, PlayerControl.LocalPlayer);
+			Controls.FeatureToggle(Hydra.routines.autoTriggerSpores, "自动触发孢子");
+			Controls.FeatureToggle(ModuleManager.disableCameras, "禁用监控摄像头");
+			Controls.FeatureToggle(ModuleManager.disableCloseDoors, "禁用关门");
+			Controls.FeatureToggle(ModuleManager.disableSabotages, "禁用破坏");
+			Controls.FeatureToggle(ModuleManager.disableVents, "禁用管道");
+			Controls.FeatureToggle(Hydra.routines.glitterBomb, "闪光弹");
 
 			if(!hasAnticheat)
 			{
-				Hydra.routines.spamInfluencerCues.Enabled = GUILayout.Toggle(Hydra.routines.spamInfluencerCues.Enabled, "刷屏网红提示");
-				Hydra.routines.ziplineSpammer.Enabled = Controls.GlobalPlayerSpecificToggle("滑索刷屏", Hydra.routines.ziplineSpammer.targets);
+				Controls.FeatureToggle(Hydra.routines.spamInfluencerCues, "刷屏网红提示");
+				Controls.GlobalPlayerSpecificToggle("滑索刷屏", Hydra.routines.ziplineSpammer);
+
+				GUILayout.BeginHorizontal();
+				if(GUILayout.Button("随机开始倒计时"))
+				{
+				    sbyte timer = (sbyte)rnd.Next(sbyte.MinValue, sbyte.MaxValue);
+
+				    BatchedMessage batch = new BatchedMessage();
+				    batch.QueueSetStartCounter(PlayerControl.LocalPlayer, timer);
+				    batch.FinishBatch();
+				}
+
+				if(GUILayout.Button("随机大厅过期时间"))
+				{
+				    int timer = rnd.Next(0, int.MaxValue);
+
+				    BatchedMessage batch = new BatchedMessage();
+				    batch.QueueLobbyTimeExpiring(timer);
+				    batch.FinishBatch();
+				}
+				GUILayout.EndHorizontal();
 			}
-
-			GUILayout.BeginHorizontal();
-			if(GUILayout.Button("随机开始倒计时"))
-			{
-				sbyte timer = (sbyte)rnd.Next(sbyte.MinValue, sbyte.MaxValue);
-
-				BatchedMessage batch = new BatchedMessage();
-				batch.QueueSetStartCounter(PlayerControl.LocalPlayer, timer);
-				batch.FinishBatch();
-			}
-
-			if(!hasAnticheat && GUILayout.Button("随机大厅过期时间"))
-			{
-				int timer = rnd.Next(0, int.MaxValue);
-
-				BatchedMessage batch = new BatchedMessage();
-				batch.QueueLobbyTimeExpiring(timer);
-				batch.FinishBatch();
-			}
-			GUILayout.EndHorizontal();
 
 			if(GUILayout.Button("投票踢出所有人"))
 			{
-				BatchedMessage batch = new BatchedMessage(AmongUsClient.Instance.HostId);
-				int packingLimit = AmongUsClient.Instance.GetMaxMessagePackingLimit();
-
-				// Ensure that the host is the last player to be kicked, as if the host gets kicked too early then some votekicks may not go through
-				PlayerControl[] allPlayers = PlayerControl.AllPlayerControls.ToArray();
-				allPlayers.Reverse();
-
-				foreach(PlayerControl player in allPlayers)
-				{
-					if(batch.msgCount >= packingLimit)
-					{
-						batch.FinishBatch();
-						batch = new BatchedMessage(AmongUsClient.Instance.HostId);
-					}
-
-					batch.QueueAddVote(AmongUsClient.Instance.ClientId, player.OwnerId);
-				}
-
-				batch.FinishBatch();
+				VotekickAll();
 			}
 
 			if(GUILayout.Button("踢出所有玩家"))
@@ -111,13 +93,13 @@ namespace HydraMenu.ui.sections
 				AmongUsClient.Instance.StartCoroutine(DepleteSeekTimer().WrapToIl2Cpp());
 			}
 
-			SortedDictionary<int, string> vents = MapAssets.GetVents();
+			SortedList<int, string> vents = MapAssets.GetVents();
 
 			GUILayout.Space(5);
 			GUILayout.Label("管道传送：");
-			Hydra.routines.teleportSpammer.Enabled = Controls.GlobalPlayerSpecificToggle("传送刷屏", Hydra.routines.teleportSpammer.targets);
+			Controls.GlobalPlayerSpecificToggle("传送刷屏", Hydra.routines.teleportSpammer);
 
-			GUILayout.Label($"把所有人传送到管道：{vents.GetValueOrDefault(selectedVent, "无")}");
+			GUILayout.Label($"把所有人传送到管道：{vents.GetValueOrDefault(selectedVent, "N/A")}");
 			selectedVent = Controls.HorizontalVentSlider(vents, selectedVent);
 
 			if(GUILayout.Button("传送到该管道"))
@@ -143,17 +125,40 @@ namespace HydraMenu.ui.sections
 			GUILayout.Space(5);
 			// Automatically close and open all doors at a set interval
 			GUILayout.Label("门的整蛊：");
-			Hydra.routines.doorTroller.Enabled = GUILayout.Toggle(Hydra.routines.doorTroller.Enabled, "启用");
+			Controls.FeatureToggle(Hydra.routines.doorTroller, "启用");
 
 			GUILayout.Label($"锁门与开门间隔：{Hydra.routines.doorTroller.LockAndUnlockDelay:F2} 秒");
 			Hydra.routines.doorTroller.LockAndUnlockDelay = GUILayout.HorizontalSlider(Hydra.routines.doorTroller.LockAndUnlockDelay, 0.1f, 2.0f);
 
 			GUILayout.Space(5);
 			GUILayout.Label("自动曝光内鬼：");
-			ModuleManager.autoExposeImpostors.Enabled = GUILayout.Toggle(ModuleManager.autoExposeImpostors.Enabled, "启用");
+			Controls.FeatureToggle(ModuleManager.autoExposeImpostors, "启用");
 			ModuleManager.autoExposeImpostors.ExposeOnMurder = GUILayout.Toggle(ModuleManager.autoExposeImpostors.ExposeOnMurder, "击杀时曝光");
 			ModuleManager.autoExposeImpostors.ExposeOnShapeshift = GUILayout.Toggle(ModuleManager.autoExposeImpostors.ExposeOnShapeshift, "变形时曝光");
 			ModuleManager.autoExposeImpostors.ExposeOnPhantom = GUILayout.Toggle(ModuleManager.autoExposeImpostors.ExposeOnPhantom, "隐身时曝光");
+		}
+
+		private void VotekickAll()
+		{
+			BatchedMessage batch = new BatchedMessage(AmongUsClient.Instance.HostId);
+			int packingLimit = AmongUsClient.Instance.GetMaxMessagePackingLimit();
+
+			// Ensure that the host is the last player to be kicked, as if the host gets kicked too early then some votekicks may not go through
+			PlayerControl[] allPlayers = PlayerControl.AllPlayerControls.ToArray();
+			allPlayers.Reverse();
+
+			foreach(PlayerControl player in allPlayers)
+			{
+				if(batch.msgCount >= packingLimit)
+				{
+					batch.FinishBatch();
+					batch = new BatchedMessage(AmongUsClient.Instance.HostId);
+				}
+
+				batch.QueueAddVote(AmongUsClient.Instance.ClientId, player.OwnerId);
+			}
+
+			batch.FinishBatch();
 		}
 
 		private void TriggerAllSpores()

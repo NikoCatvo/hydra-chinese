@@ -20,40 +20,17 @@ namespace HydraMenu.modules.protections
 			get { return ModuleManager.antiCrash; }
 		}
 
-		private bool gameFullyLoaded = false;
-
 		[HarmonyPatch(typeof(PlayerControl), nameof(PlayerControl.ReportDeadBody))]
 		class OnCallMeeting
 		{
 			static bool Prefix(PlayerControl __instance)
 			{
-				if(!Instance.Enabled || Instance.gameFullyLoaded) return true;
+				// GameManager::GameHasStarted is set to true after the intro cutscene, when the game has fully loaded
+				if(!Instance.Enabled || GameManager.Instance.GameHasStarted) return true;
 
 				Hydra.notifications.Send("防护警报", $"{__instance.Data.PlayerName} 试图利用房间崩溃漏洞！");
 				return false;
 			}
-		}
-
-		private void OnGameStart()
-		{
-			gameFullyLoaded = false;
-		}
-
-		private void OnGameLoad()
-		{
-			gameFullyLoaded = true;
-		}
-
-		protected override void OnEnable()
-		{
-			EventCoordinator.OnGameStart += OnGameStart;
-			EventCoordinator.OnGameLoad += OnGameLoad;
-		}
-
-		protected override void OnDisable()
-		{
-			EventCoordinator.OnGameStart -= OnGameStart;
-			EventCoordinator.OnGameLoad -= OnGameLoad;
 		}
 	}
 }

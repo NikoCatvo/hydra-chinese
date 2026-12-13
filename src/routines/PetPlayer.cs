@@ -1,4 +1,5 @@
-﻿using HydraMenu.modules;
+﻿using HydraMenu.features;
+using HydraMenu.modules;
 using HydraMenu.network;
 using InnerNet;
 using UnityEngine;
@@ -6,20 +7,18 @@ using UnityEngine;
 namespace HydraMenu.routines
 {
 
-	public class PetPlayerRoutine : Routine
+	public class PetPlayerRoutine : Routine, IPlayerSpecificToggle
 	{
 		public PetPlayerRoutine() : base("PetPlayer") { }
 
 		// This can not be too low, otherwise the petting animation will snap and look unpleasant
-		public readonly float PET_DELAY = 0.60f;
-
-		public PlayerControl target;
+		private readonly float PET_DELAY = 0.60f;
 		private float timeElapsed = 0.0f;
+
+		private PlayerControl target;
 
 		public override void Run()
 		{
-			if(PlayerControl.LocalPlayer == null || target == null) return;
-
 			timeElapsed += Time.deltaTime;
 			if(timeElapsed < PET_DELAY) return;
 			timeElapsed = 0.0f;
@@ -40,10 +39,27 @@ namespace HydraMenu.routines
 			batch.FinishBatch();
 		}
 
-		private void OnDisconnect()
+		public PlayerControl GetTarget()
 		{
-			Hydra.notifications.Send("抚摸玩家", "抚摸玩家已关闭，因为你已离开游戏。", 10);
-			Enabled = false;
+			return target;
+		}
+
+		public void SetTarget(PlayerControl target)
+		{
+			this.target = target;
+			Enabled = target != null;
+			timeElapsed = PET_DELAY;
+
+			// If we are petting ourselves, then we do not have to worry about our player movement affecting our hand movement
+			if(target == PlayerControl.LocalPlayer || target == null)
+			{
+				PlayerControl.LocalPlayer.moveable = true;
+			}
+			else
+			{
+				PlayerControl.LocalPlayer.moveable = false;
+				PlayerControl.LocalPlayer.NetTransform.body.velocity = Vector2.zero;
+			}
 		}
 
 		private void OnPlayerDisconnect(ClientData client, DisconnectReasons reason)
@@ -67,7 +83,6 @@ namespace HydraMenu.routines
 			PlayerControl.LocalPlayer.moveable = false;
 			PlayerControl.LocalPlayer.NetTransform.body.velocity = Vector2.zero;
 
-			EventCoordinator.OnDisconnect += OnDisconnect;
 			EventCoordinator.OnPlayerDisconnect += OnPlayerDisconnect;
 		}
 
@@ -81,7 +96,6 @@ namespace HydraMenu.routines
 				PlayerControl.LocalPlayer.MyPhysics.RpcCancelPet();
 			}
 
-			EventCoordinator.OnDisconnect -= OnDisconnect;
 			EventCoordinator.OnPlayerDisconnect -= OnPlayerDisconnect;
 		}
 	}

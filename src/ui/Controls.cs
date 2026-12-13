@@ -1,5 +1,6 @@
 ﻿using AmongUs.GameOptions;
 using HydraMenu.assets;
+using HydraMenu.features;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -32,6 +33,20 @@ namespace HydraMenu.ui
 			Fortegreen
 		}
 
+		public static void FeatureToggle(IFeature feature, string label)
+		{
+			feature.Enabled = GUILayout.Toggle(feature.Enabled, label);
+		}
+
+		public static T HorizontalArraySlider<T>(T[] array, T currentValue)
+		{
+			int index = Array.IndexOf(array, currentValue);
+
+			int newValue = (int)GUILayout.HorizontalSlider(index, 0, array.Length - 1);
+
+			return array[newValue];
+		}
+
 		public static T HorizontalListSlider<T>(List<T> list, T currentValue)
 		{
 			int index = list.IndexOf(currentValue);
@@ -60,20 +75,22 @@ namespace HydraMenu.ui
 			return (PlayerColors)GUILayout.HorizontalSlider((int)currentColor, 0, Palette.ColorNames.Length);
 		}
 
-		public static int HorizontalVentSlider(SortedDictionary<int, string> vents, int currentVent)
+		public static int HorizontalVentSlider(SortedList<int, string> vents, int currentVent)
 		{
 			// Reset current vent if it is out ouf bounds
+			// SortedList::Contains is a O(log n) operation
+			// Since all vent IDs are (currently) contiguous, we can just check the id of the first key and the total number of vents to check if an item exists with O(1) time complexity
 			int firstKey = vents.Keys.First();
 			if(currentVent < firstKey || currentVent >= vents.Count) currentVent = firstKey;
 
 			return (int)GUILayout.HorizontalSlider(currentVent, firstKey, vents.Count - 1);
 		}
 
-		public static bool PlayerSpecificToggle(string label, PlayerControl selectedPlayer, ref PlayerControl currentPlayer)
+		public static void PlayerSpecificToggle(string label, IPlayerSpecificToggle feature, PlayerControl selectedPlayer)
 		{
 			GUIStyle toggle = new GUIStyle(GUI.skin.toggle);
 			// We do not want the toggle to appear as enabled if selectedPlayer and currentPlayer are both null
-			bool isCurrentSelection = selectedPlayer != null && selectedPlayer == currentPlayer;
+			bool isCurrentSelection = selectedPlayer != null && selectedPlayer == feature.GetTarget();
 
 			if(isCurrentSelection)
 			{
@@ -87,17 +104,14 @@ namespace HydraMenu.ui
 			// Using a GUILayout.Button disguised as a toggle that triggers only when the button is pressed is more practical here
 			if(GUILayout.Button(label, toggle))
 			{
-				currentPlayer = isCurrentSelection ? null : selectedPlayer;
+				feature.SetTarget(isCurrentSelection ? null : selectedPlayer);
 			}
-
-			// If current player is not null, then the module (or routine) should be enabled
-			return currentPlayer != null;
 		}
 
-		public static bool PlayerSpecificToggle(string label, PlayerControl selectedPlayer, HashSet<int> currentPlayers)
+		public static void PlayerSpecificToggle(string label, IMultiPlayerSpecificToggle feature, PlayerControl selectedPlayer)
 		{
 			GUIStyle toggle = new GUIStyle(GUI.skin.toggle);
-			bool isSelected = selectedPlayer != null && currentPlayers.Contains(selectedPlayer.GetHashCode());
+			bool isSelected = selectedPlayer != null && feature.IsTarget(selectedPlayer);
 
 			if(isSelected)
 			{
@@ -113,21 +127,19 @@ namespace HydraMenu.ui
 			{
 				if(!isSelected)
 				{
-					currentPlayers.Add(selectedPlayer.GetHashCode());
+					feature.AddTarget(selectedPlayer);
 				}
 				else
 				{
-					currentPlayers.Remove(selectedPlayer.GetHashCode());
+					feature.RemoveTarget(selectedPlayer);
 				}
 			}
-
-			return currentPlayers.Count != 0;
 		}
 
-		public static bool GlobalPlayerSpecificToggle(string label, HashSet<int> currentPlayers)
+		public static void GlobalPlayerSpecificToggle(string label, IGlobalPlayerToggle feature)
 		{
 			GUIStyle toggle = new GUIStyle(GUI.skin.toggle);
-			bool enabled = currentPlayers.Count != 0;
+			bool enabled = feature.IsGlobal();
 
 			if(enabled)
 			{
@@ -138,17 +150,8 @@ namespace HydraMenu.ui
 
 			if(GUILayout.Button(label, toggle))
 			{
-				if(!enabled)
-				{
-					currentPlayers.Add(int.MaxValue);
-				}
-				else
-				{
-					currentPlayers.Clear();
-				}
+				feature.SetGlobal(!enabled);
 			}
-
-			return currentPlayers.Count != 0;
 		}
 
 		public static void DrawCrewmateColorBox(Rect rect, NetworkedPlayerInfo player)

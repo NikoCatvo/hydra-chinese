@@ -16,6 +16,7 @@ namespace HydraMenu.modules
 		// Game Events
 		public static event Action OnGameStart;
 		public static event Action OnGameLoad;
+		public static event Action<EndGameResult> OnGameEnd;
 		public static event Action OnDisconnect;
 
 		public static event Action<MeetingHud.VoterState[], NetworkedPlayerInfo, bool, bool> OnVotingComplete;
@@ -50,11 +51,12 @@ namespace HydraMenu.modules
 
 		// Network Events
 		public static event Action<InnerNetObject> OnNetObjectSpawn;
+		public static event Action<InnerNetObject> OnNetObjectDespawn;
 
 		// The amount of votes the server needs before it kicks a player out of the lobby
 		private const byte VotekickThreshold = 3;
 
-		private static readonly HashSet<Il2CppSystem.Type> ShipNetObjects = [Il2CppType.From(typeof(ShipStatus)), Il2CppType.From(typeof(SkeldShipStatus)), Il2CppType.From(typeof(MiraShipStatus)), Il2CppType.From(typeof(PolusShipStatus)), Il2CppType.From(typeof(AirshipStatus)), Il2CppType.From(typeof(FungleShipStatus))];
+		public static readonly HashSet<Il2CppSystem.Type> ShipNetObjects = [Il2CppType.From(typeof(ShipStatus)), Il2CppType.From(typeof(SkeldShipStatus)), Il2CppType.From(typeof(MiraShipStatus)), Il2CppType.From(typeof(PolusShipStatus)), Il2CppType.From(typeof(AirshipStatus)), Il2CppType.From(typeof(FungleShipStatus))];
 
 		[HarmonyPatch(typeof(AmongUsClient), nameof(AmongUsClient.CoStartGame))]
 		class GameStart
@@ -72,6 +74,18 @@ namespace HydraMenu.modules
 			static void Prefix()
 			{
 				PublishEvent(OnGameLoad);
+			}
+		}
+
+		[HarmonyPatch(typeof(AmongUsClient), nameof(AmongUsClient.OnGameEnd))]
+		class GameEnd
+		{
+			static void Postfix(EndGameResult endGameResult)
+			{
+				HostSection.lobbyList.Clear();
+				HostSection.shipList.Clear();
+
+				PublishEvent(OnGameEnd, endGameResult);
 			}
 		}
 
@@ -507,6 +521,15 @@ namespace HydraMenu.modules
 				}
 
 				PublishEvent(OnNetObjectSpawn, obj);
+			}
+		}
+
+		[HarmonyPatch(typeof(InnerNetClient), nameof(InnerNetClient.RemoveNetObject))]
+		class NetObjectRemove
+		{
+			static void Postfix(InnerNetObject obj)
+			{
+				PublishEvent(OnNetObjectDespawn, obj);
 			}
 		}
 

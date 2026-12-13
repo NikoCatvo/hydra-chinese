@@ -1,5 +1,6 @@
 ﻿using AmongUs.Data;
 using BepInEx.Unity.IL2CPP.Utils.Collections;
+using Hazel;
 using HydraMenu.assets;
 using HydraMenu.modules;
 using HydraMenu.network;
@@ -25,12 +26,12 @@ namespace HydraMenu.ui.sections
 				GUILayout.Label($"角色：{Lang.Tr(PlayerControl.LocalPlayer.Data.RoleType)}");
 			}
 
-			ModuleManager.alwaysShowTaskAnimations.Enabled = GUILayout.Toggle(ModuleManager.alwaysShowTaskAnimations.Enabled, "始终显示任务动画");
-			ModuleManager.immortality.Enabled = GUILayout.Toggle(ModuleManager.immortality.Enabled, "无敌");
-			ModuleManager.noLadderCooldown.Enabled = GUILayout.Toggle(ModuleManager.noLadderCooldown.Enabled, "无梯子冷却");
-			ModuleManager.noZiplineCooldown.Enabled = GUILayout.Toggle(ModuleManager.noZiplineCooldown.Enabled, "无滑索冷却");
-			ModuleManager.unlimitedMeetings.Enabled = GUILayout.Toggle(ModuleManager.unlimitedMeetings.Enabled, "无限会议");
-			ModuleManager.updateStatsFreeplay.Enabled = GUILayout.Toggle(ModuleManager.updateStatsFreeplay.Enabled, "在自由模式中更新数据");
+			Controls.FeatureToggle(ModuleManager.alwaysShowTaskAnimations, "始终显示任务动画");
+			Controls.FeatureToggle(ModuleManager.immortality, "无敌");
+			Controls.FeatureToggle(ModuleManager.noLadderCooldown, "无梯子冷却");
+			Controls.FeatureToggle(ModuleManager.noZiplineCooldown, "无滑索冷却");
+			Controls.FeatureToggle(ModuleManager.unlimitedMeetings, "无限会议");
+			Controls.FeatureToggle(ModuleManager.updateStatsFreeplay, "在自由模式中更新数据");
 
 			if(GUILayout.Button("召开会议"))
 			{
@@ -118,25 +119,49 @@ namespace HydraMenu.ui.sections
 				yield return Effects.Wait(0.05f);
 			}
 
-			Hydra.notifications.Send("任务完成", "你的所有任务已完成。", 5);
+			Hydra.notifications.Send("任务终结者", "你的所有任务已完成。", 5);
 		}
 
 		private void SetScanner(bool scanning)
 		{
 			if(PlayerControl.LocalPlayer == null)
 			{
-				Hydra.notifications.Send("设置扫描仪", "该选项只能在游戏中使用。");
+				Hydra.notifications.Send("设置扫描仪", "该选项只能在游戏内使用。");
 				return;
 			}
 
-			if(Utilities.IsAnticheatPresent() && AmongUsClient.Instance.GameState != InnerNetClient.GameStates.Started)
+			bool hasAnticheat = Utilities.IsAnticheatPresent();
+			if(hasAnticheat && AmongUsClient.Instance.GameState != InnerNetClient.GameStates.Started)
 			{
 				Hydra.notifications.Send("设置扫描仪", "需要游戏已经开始，该功能才能生效。");
 				return;
 			}
 
+			bool isDead = PlayerControl.LocalPlayer.Data.IsDead;
+			if(hasAnticheat && isDead)
+			{
+				Hydra.notifications.Send("设置扫描仪", "死亡状态下无法播放医疗舱动画。");
+			}
+
 			BatchedMessage batch = new BatchedMessage();
-			batch.QueueSetScanner(PlayerControl.LocalPlayer, scanning);
+
+			// The SetScanner RPC handler has a check to prevent the scanner animation from playing if the player is dead
+			// If we are in a host-authoritative lobby, then temporarily revive ourselves so we can play the animation
+			if(!hasAnticheat && isDead)
+			{
+				PlayerControl.LocalPlayer.Data.IsDead = false;
+				batch.QueueDataFlag(PlayerControl.LocalPlayer.Data);
+
+				batch.QueueSetScanner(PlayerControl.LocalPlayer, scanning);
+
+				PlayerControl.LocalPlayer.Data.IsDead = true;
+				batch.QueueDataFlag(PlayerControl.LocalPlayer.Data);
+			}
+			else
+			{
+				batch.QueueSetScanner(PlayerControl.LocalPlayer, scanning);
+			}
+
 			batch.FinishBatch();
 		}
 
@@ -144,7 +169,7 @@ namespace HydraMenu.ui.sections
 		{
 			if(PlayerControl.LocalPlayer == null)
 			{
-				Hydra.notifications.Send("播放动画", "该选项只能在游戏中使用。");
+				Hydra.notifications.Send("播放动画", "该选项只能在游戏内使用。");
 				return;
 			}
 
@@ -160,7 +185,9 @@ namespace HydraMenu.ui.sections
 				return;
 			}
 
-			RPCEmitter.SendPlayAnimation((byte)task);
+			BatchedMessage batch = new BatchedMessage(SendOption.None);
+			batch.QueuePlayAnimation(PlayerControl.LocalPlayer, task);
+			batch.FinishBatch();
 		}
 	}
 }

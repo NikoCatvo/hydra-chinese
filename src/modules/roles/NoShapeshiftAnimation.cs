@@ -34,14 +34,5 @@ namespace HydraMenu.modules.roles
 				shouldAnimate = false;
 			}
 		}
-
-		protected override void OnEnable()
-		{
-			if(ModuleManager.fakeShapeshiftBubble.Enabled)
-			{
-				Hydra.notifications.Send("禁用变形动画", "伪造变形气泡与本模块不兼容，已自动关闭。", 5);
-				ModuleManager.fakeShapeshiftBubble.Enabled = false;
-			}
-		}
 	}
 }

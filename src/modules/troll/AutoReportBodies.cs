@@ -1,11 +1,13 @@
-﻿namespace HydraMenu.modules.troll
+﻿using HydraMenu.features;
+
+namespace HydraMenu.modules.troll
 {
-	internal class AutoReportBodies : Module
+	internal class AutoReportBodies : Module, IPlayerSpecificToggle
 	{
 		public AutoReportBodies() : base("AutoReportBodies") { }
 
 		// The player that should be framed for reporting the body
-		public PlayerControl target;
+		private PlayerControl target;
 
 		private void OnPlayerMurder(PlayerControl murderer, PlayerControl victim, MurderResultFlags flags)
 		{
@@ -21,6 +23,20 @@
 
 			Hydra.notifications.Send("自动报告尸体", $"{victim.Data.PlayerName} 被 {murderer.Data.PlayerName}（{ui.Lang.Tr(Utilities.GetPlayerColor(murderer.Data))}）杀害，尸体已自动报告。");
 			PlayerControl.LocalPlayer.CmdReportDeadBody(victim.Data);
+		}
+
+		public PlayerControl GetTarget()
+		{
+			return target;
+		}
+
+		public void SetTarget(PlayerControl target)
+		{
+			this.target = target;
+			if(target != null)
+			{
+				Enabled = true;
+			}
 		}
 
 		protected override void OnEnable()

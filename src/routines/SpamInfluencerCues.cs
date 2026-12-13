@@ -1,5 +1,4 @@
-﻿using HydraMenu.modules;
-using HydraMenu.network;
+﻿using HydraMenu.network;
 using UnityEngine;
 
 namespace HydraMenu.routines
@@ -8,7 +7,7 @@ namespace HydraMenu.routines
 	{
 		// This is only useful on host-authoritative lobbies
 		// The vanilla anticheat has strict anticheat checks such as cooldown and role checks, which we can get around,
-		// but they also check if the RPC is being sent globally, which means we would have to send a SpiritGuideMessage for each individual player
+		// however they also check if the RPC is being sent globally, which means we would have to send a SpiritGuideMessage for each individual player
 		// The SpiritGuideMessage cooldown has a lower bound of three seconds on the server, so with 14 players, each player would only see an influencer cue every 42 seconds
 		public SpamInfluencerCues() : base("SpamInfluencerCues") { }
 
@@ -17,7 +16,7 @@ namespace HydraMenu.routines
 		private readonly float SEND_DELAY = 4.0f;
 		private float timeElapsed = 0.0f;
 
-		private System.Random rnd = new System.Random();
+		private readonly System.Random rnd = new System.Random();
 
 		public override void Run()
 		{
@@ -25,6 +24,15 @@ namespace HydraMenu.routines
 			if(timeElapsed < SEND_DELAY) return;
 			timeElapsed = 0.0f;
 
+			byte[] sprites = GetRandomSprites();
+
+			BatchedMessage batch = new BatchedMessage();
+			batch.QueueSpiritGuideMessage(sprites);
+			batch.FinishBatch();
+		}
+
+		private byte[] GetRandomSprites()
+		{
 			byte[] sprites = new byte[MAX_SPRITE_COUNT];
 			int possibleSpriteCount = ShipStatus.Instance.socialMediumFeedSystem.PossibleSpriteList.Count;
 
@@ -33,15 +41,7 @@ namespace HydraMenu.routines
 				sprites[i] = (byte)rnd.Next(0, possibleSpriteCount);
 			}
 
-			BatchedMessage batch = new BatchedMessage();
-			batch.QueueSpiritGuideMessage(sprites);
-			batch.FinishBatch();
-		}
-
-		private void OnDisconnect()
-		{
-			Hydra.notifications.Send("刷屏网红提示", "你已离开游戏，刷屏网红提示已关闭。", 10);
-			Enabled = false;
+			return sprites;
 		}
 
 		protected override void OnEnable()
@@ -52,13 +52,6 @@ namespace HydraMenu.routines
 				Enabled = false;
 				return;
 			}
-
-			EventCoordinator.OnDisconnect += OnDisconnect;
-		}
-
-		protected override void OnDisable()
-		{
-			EventCoordinator.OnDisconnect -= OnDisconnect;
 		}
 	}
 }

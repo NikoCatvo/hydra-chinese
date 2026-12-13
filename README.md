@@ -1,4 +1,4 @@
-# Hydra 2.2.0 汉化版
+# Hydra 2.3.0 汉化版
 
 <div align="center">
   <img src="img/main.png" alt="Hydra 玩家界面截图"/>
@@ -8,15 +8,25 @@
 
 Hydra 是一个基于 [BepInEx](https://github.com/BepInEx/BepInEx) 的 Among Us 模组，旨在提升 Among Us 的游戏体验。Hydra 加入了各种便利功能、有趣的整蛊功能，以及一个用于检测房间中作弊玩家的反作弊系统。
 
-本仓库是基于上游 [MrDiamond64/Hydra](https://github.com/MrDiamond64/Hydra) **2.2.0** 的**简体中文汉化版本**，对应游戏版本 **Among Us 2026.9.29（v19）**，在原版基础上做了以下改动：
+本仓库是基于上游 [MrDiamond64/Hydra](https://github.com/MrDiamond64/Hydra) **2.3.0** 的**简体中文汉化版本**，对应游戏版本 **Among Us 2026.9.29（v19）**，在原版基础上做了以下改动：
 
-- **完整中文汉化**：947 条字符串 —— 13 个分区标题、所有开关/按钮/滑块标签、游戏内通知、反作弊检测提示，以及角色、地图、地点、管道、破坏项、颜色、平台等运行时名称
-- **标题栏署名**：菜单标题栏显示「Hydra - 2.2.0 | 汉化 by 微生猫」
+- **完整中文汉化**：964 条字符串 —— 13 个分区标题、所有开关/按钮/滑块标签、游戏内通知、反作弊检测提示，以及角色、地图、地点、管道、破坏项、颜色、平台等运行时名称
+- **标题栏署名**：菜单标题栏显示「Hydra - 2.3.0 | 汉化 by 微生猫」
 - **保留原有功能**：配置文件存档、反作弊系统等上游功能均保持不变
 
 ## 版本变更
 
-### 2.2.0-zh（当前）
+### 2.3.0-zh（当前）
+
+上游 2.3.0 改了 62 个文件、加了 1455 行、删了 496 行，是一次以重构为主的版本。汉化同样**重新对齐到 2.3.0 源码**：
+
+- 新功能全部汉化：延长大厅倒计时、游戏结束后自动重进大厅、无限角色冷却、NPI 劫持、聊天记录到控制台
+- 跟进上游重构：`IFeature` / `IPlayerSpecificToggle` / `IMultiPlayerSpecificToggle` / `IGlobalPlayerToggle` 接口拆分后，所有 UI 调用点改为 `Controls.FeatureToggle(...)`，标签文案保持不变
+- 跟进上游移除：`anticheat/ICheck.cs`、`network/RPCEmitter.cs` 已从上游删除，汉化分支同步移除
+- 补译残留英文：`Revive`、`Set Level`、`Revive Player`、`Give Noclip`、`Hide/Show Task Bar`、`Funny Level`、`This feature is unavailable.` 等 23 条
+- 「离开游戏 / 游戏结束自动关闭」通知改由 `RoutineManager` 统一发出，原来散落在 11 个 routine 里的重复通知已随上游删除
+
+### 2.2.0-zh
 
 上游 2.2.0 加了 1197 行、删了 325 行，新增 10 个文件。汉化是**重新对齐到 2.2.0 源码**做的：
 
